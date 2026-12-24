@@ -1,4 +1,4 @@
-// 身份分流（民眾／專業人員）・Supabase 雲端・QR 報到・追蹤量表與成效
+// id, supabase drive, QR code, tracking
 (function () {
   "use strict";
   const A = window.SPApp;
@@ -23,7 +23,11 @@
   };
 
   /* ---------------- Supabase ---------------- */
-  const CFG = window.SP_CONFIG || {};
+  const CFG = { ...(window.SP_CONFIG || {}) };
+  // 容錯：後台複製到的 Data API 網址可能帶 /rest/v1/，createClient 只要專案根網址
+  CFG.supabaseUrl = (CFG.supabaseUrl || "")
+    .trim()
+    .replace(/\/+(rest\/v1\/*)?$/, "");
   const sb =
     CFG.supabaseUrl && CFG.supabaseKey && window.supabase
       ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey)
@@ -44,7 +48,8 @@
   // 日期（YYYY-MM-DD）直接顯示；時間戳記換成臺北時間的日期
   const dot = (s) => {
     s = String(s || "");
-    if (s.length > 10) s = new Date(s).toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+    if (s.length > 10)
+      s = new Date(s).toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
     return s.slice(0, 10).replace(/-/g, ".");
   };
   const publicLink = (code, pin) =>
@@ -75,10 +80,30 @@
 
   /* ---------------- 量表：ONS4 個人福祉 + UCLA 孤寂感 3 題 ---------------- */
   const ONS = [
-    { k: "life", q: "整體而言，你對現在的生活有多滿意？", lo: "完全不滿意", hi: "非常滿意" },
-    { k: "worth", q: "整體而言，你覺得自己生活中做的事有多值得？", lo: "完全不值得", hi: "非常值得" },
-    { k: "happy", q: "昨天，你整體而言有多快樂？", lo: "完全不快樂", hi: "非常快樂" },
-    { k: "anxious", q: "昨天，你整體而言有多焦慮？", lo: "完全不焦慮", hi: "非常焦慮" },
+    {
+      k: "life",
+      q: "整體而言，你對現在的生活有多滿意？",
+      lo: "完全不滿意",
+      hi: "非常滿意",
+    },
+    {
+      k: "worth",
+      q: "整體而言，你覺得自己生活中做的事有多值得？",
+      lo: "完全不值得",
+      hi: "非常值得",
+    },
+    {
+      k: "happy",
+      q: "昨天，你整體而言有多快樂？",
+      lo: "完全不快樂",
+      hi: "非常快樂",
+    },
+    {
+      k: "anxious",
+      q: "昨天，你整體而言有多焦慮？",
+      lo: "完全不焦慮",
+      hi: "非常焦慮",
+    },
   ];
   const UCLA = [
     { k: "lack", q: "你多常覺得缺少同伴？" },
@@ -143,13 +168,17 @@
     $$("button", b.parentElement).forEach((x) =>
       x.setAttribute("aria-checked", String(x === b)),
     );
-    b.closest(".sv").dispatchEvent(new CustomEvent("sv:change", { bubbles: true }));
+    b.closest(".sv").dispatchEvent(
+      new CustomEvent("sv:change", { bubbles: true }),
+    );
   });
 
   /* ---------------- 進步圖：開處方時 vs 最近一次 ---------------- */
   function progressHTML(surveys, who) {
     const base = surveys.find((s) => s.kind === "baseline");
-    const pts = [base, ...surveys.filter((s) => s.kind === "follow")].filter(Boolean);
+    const pts = [base, ...surveys.filter((s) => s.kind === "follow")].filter(
+      Boolean,
+    );
     if (!base)
       return `<p class="pg__empty">這張處方沒有基線量表，所以還無法比較改變。${pts.length ? `目前有 ${pts.length} 次近況紀錄。` : ""}</p>`;
     if (pts.length < 2)
@@ -170,7 +199,10 @@
           <i class="pg__line" style="left:${lo}%;width:${Math.abs(x(l) - x(b))}%"></i>
           ${vals
             .slice(1, -1)
-            .map((v) => `<i class="pg__dot pg__dot--mid" style="left:${x(v)}%"></i>`)
+            .map(
+              (v) =>
+                `<i class="pg__dot pg__dot--mid" style="left:${x(v)}%"></i>`,
+            )
             .join("")}
           <i class="pg__dot pg__dot--base" style="left:${x(b)}%"></i>
           <i class="pg__dot pg__dot--now" style="left:${x(l)}%"></i>
@@ -197,23 +229,32 @@
     const qr = window.qrcode(0, "M");
     qr.addData(text);
     qr.make();
-    return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: "處方 QR code" });
+    return qr.createSvgTag({
+      cellSize: 4,
+      margin: 2,
+      scalable: true,
+      alt: "處方 QR code",
+    });
   }
 
   /* ---------------- 身份 ---------------- */
   const carer = () => LS.get("spB.who") === "carer";
   const atDesk = () => LS.get("spB.who") === "resource";
-  const roleLabel = (r) => (r === "pro" ? "專業人員" : atDesk() ? "資源端" : "民眾");
+  const roleLabel = (r) =>
+    r === "pro" ? "專業人員" : atDesk() ? "資源端" : "民眾";
   function setRole(r) {
     root.dataset.role = r;
     LS.set("spB.role", r);
     $$("[data-role-label]").forEach((el) => (el.textContent = roleLabel(r)));
+    document.dispatchEvent(new CustomEvent("sp:role"));
     renderAll();
   }
   function openGate() {
     $("#gate").hidden = false;
     root.dataset.gate = "open";
-    $$("#gate [data-gate-step]").forEach((s) => (s.hidden = s.dataset.gateStep !== "1"));
+    $$("#gate [data-gate-step]").forEach(
+      (s) => (s.hidden = s.dataset.gateStep !== "1"),
+    );
     setTimeout(() => $("#gate .gate__opt")?.focus(), 30);
   }
   function closeGate(target) {
@@ -229,7 +270,9 @@
       if (!b) return;
       const v = b.dataset.pick;
       if (v === "public") {
-        $$("#gate [data-gate-step]").forEach((s) => (s.hidden = s.dataset.gateStep !== "2"));
+        $$("#gate [data-gate-step]").forEach(
+          (s) => (s.hidden = s.dataset.gateStep !== "2"),
+        );
         setTimeout(() => $('#gate [data-gate-step="2"] button')?.focus(), 30);
       } else if (v === "self" || v === "carer") {
         LS.set("spB.who", v);
@@ -246,7 +289,9 @@
         setRole("pro");
         closeGate("where");
       } else if (v === "back") {
-        $$("#gate [data-gate-step]").forEach((s) => (s.hidden = s.dataset.gateStep !== "1"));
+        $$("#gate [data-gate-step]").forEach(
+          (s) => (s.hidden = s.dataset.gateStep !== "1"),
+        );
       }
     });
     $("#roleBtn").addEventListener("click", openGate);
@@ -300,7 +345,9 @@
     </form>`;
   }
   // 已登入但還不是工作人員：輸入開通碼升級
-  const joinHTML = (ctx) => `<form class="auth join" data-ctx="${ctx}" novalidate>
+  const joinHTML = (
+    ctx,
+  ) => `<form class="auth join" data-ctx="${ctx}" novalidate>
       <p class="join__k">${ctx === "resource" ? "是活動現場的工作人員嗎？" : "是 link worker／社工嗎？"}輸入管理者給你的開通碼，這個帳號就能${ctx === "resource" ? "幫當事人報到" : "使用個案追蹤"}。</p>
       ${joinFieldsHTML(ctx)}
       <div class="auth__go"><button class="btn btn--red btn--sm" type="submit">開通</button></div>
@@ -312,8 +359,9 @@
       name: (f.name?.value || "").trim(),
       resources: $$('input[name="res"]:checked', f).map((x) => x.value),
     };
-    if (!j.code) return toast("請輸入開通碼"), null;
-    if (j.role === "resource" && !j.resources.length) return toast(MSG.no_resource), null;
+    if (!j.code) return (toast("請輸入開通碼"), null);
+    if (j.role === "resource" && !j.resources.length)
+      return (toast(MSG.no_resource), null);
     return j;
   }
   async function join(j) {
@@ -323,8 +371,9 @@
       p_name: j.name || null,
       p_resources: j.resources,
     });
-    if (error) return toast(errMsg(error)), false;
-    if (data.status !== "ok") return toast(MSG[data.status] || MSG.bad_code), data.status;
+    if (error) return (toast(errMsg(error)), false);
+    if (data.status !== "ok")
+      return (toast(MSG[data.status] || MSG.bad_code), data.status);
     return true;
   }
   const setMode = (f, m) => {
@@ -364,20 +413,27 @@
       }
       return;
     }
-    const act = f.dataset.mode === "up" || e.submitter?.dataset.act === "up" ? "up" : "in";
+    const act =
+      f.dataset.mode === "up" || e.submitter?.dataset.act === "up"
+        ? "up"
+        : "in";
     const email = f.email.value.trim();
     const password = f.pw.value;
-    if (!email || password.length < 6) return toast("請填 email 和至少 6 個字元的密碼");
+    if (!email || password.length < 6)
+      return toast("請填 email 和至少 6 個字元的密碼");
     const work = ctx === "pro" || ctx === "resource";
     let j = null;
     if (act === "up" && work) {
       j = readJoin(f, ctx);
       if (!j) return;
       busy(true);
-      const { data: ok } = await sb.rpc("signup_code_ok", { p_role: j.role, p_code: j.code });
+      const { data: ok, error: codeErr } = await sb.rpc("signup_code_ok", {
+        p_role: j.role,
+        p_code: j.code,
+      });
       if (!ok) {
         busy(false);
-        return toast(MSG.bad_code);
+        return toast(codeErr ? errMsg(codeErr) : MSG.bad_code);
       }
       // 註冊後（或確認信後第一次登入時）自動開通
       LS.set("spB.join", JSON.stringify(j));
@@ -392,7 +448,8 @@
       if (j) localStorage.removeItem("spB.join");
       return toast(errMsg(error));
     }
-    if (act === "up" && !data.session) toast("註冊成功，請到信箱點確認信後再登入");
+    if (act === "up" && !data.session)
+      toast("註冊成功，請到信箱點確認信後再登入");
     else toast(act === "up" ? "註冊成功" : "已登入");
   });
   document.addEventListener("click", async (e) => {
@@ -407,7 +464,9 @@
     const ids = $$('input[name="res"]:checked', f).map((x) => x.value);
     if (!ids.length) return toast(MSG.no_resource);
     $$("button", f).forEach((b) => (b.disabled = true));
-    const { data, error } = await sb.rpc("resource_update", { p_resources: ids });
+    const { data, error } = await sb.rpc("resource_update", {
+      p_resources: ids,
+    });
     $$("button", f).forEach((b) => (b.disabled = false));
     if (error) return toast(errMsg(error));
     if (data.status !== "ok") return toast(MSG[data.status] || data.status);
@@ -419,7 +478,8 @@
     staff = false;
     resource = null;
     if (user) {
-      let { data: role } = await sb.rpc("my_role");
+      let { data: role, error: roleErr } = await sb.rpc("my_role");
+      if (roleErr) toast(errMsg(roleErr));
       const pending = LS.get("spB.join");
       if (pending) {
         localStorage.removeItem("spB.join");
@@ -452,7 +512,8 @@
   try {
     Object.assign(M, JSON.parse(LS.get("spB.mine") || "{}"));
   } catch (e) {}
-  const remember = () => LS.set("spB.mine", JSON.stringify({ code: M.code, pin: M.pin }));
+  const remember = () =>
+    LS.set("spB.mine", JSON.stringify({ code: M.code, pin: M.pin }));
 
   const offlineHTML = (pro) =>
     `<div class="note-box"><b>雲端尚未連線</b><p>${pro ? "設定 <code>config.js</code> 的 Supabase 網址與金鑰後（步驟見 <code>supabase/README.md</code>），這裡就能登入、查看所有處方的報到與成效。" : "這個功能需要連上雲端。示範網站設定完成後，就能用處方籤上的 QR code 或編號查看自己的處方。"}</p></div>`;
@@ -460,7 +521,10 @@
   async function loadMine() {
     if (!sb || !M.code) return;
     M.busy = true;
-    const { data, error } = await sb.rpc("rx_get", { p_code: M.code, p_pin: M.pin || null });
+    const { data, error } = await sb.rpc("rx_get", {
+      p_code: M.code,
+      p_pin: M.pin || null,
+    });
     M.busy = false;
     if (error) {
       toast(errMsg(error));
@@ -468,7 +532,8 @@
     } else if (data.status !== "ok") {
       toast(MSG[data.status] || MSG.bad);
       M.data = null;
-      if (data.status === "bad" || data.status === "bound") M.code = M.pin = null;
+      if (data.status === "bad" || data.status === "bound")
+        M.code = M.pin = null;
       remember();
     } else {
       M.data = data;
@@ -544,7 +609,9 @@
         const done = mine.some((x) => x.day === today);
         const link = r.links && r.links[0];
         const go = A.travel(r, d.district || undefined);
-        const q = encodeURIComponent(`${it.place || r.place || ""} ${it.provider || r.provider || ""}`.trim());
+        const q = encodeURIComponent(
+          `${it.place || r.place || ""} ${it.provider || r.provider || ""}`.trim(),
+        );
         return `<li class="my__item">
           <span class="my__n">${i + 1}</span>
           <div class="my__body">
@@ -561,7 +628,9 @@
         </li>`;
       })
       .join("");
-    const filledToday = d.surveys.some((s) => s.kind === "follow" && s.day === today);
+    const filledToday = d.surveys.some(
+      (s) => s.kind === "follow" && s.day === today,
+    );
     return `<article class="my">
       <header class="my__head">
         <div><p class="my__code">${esc(d.code)}</p>
@@ -660,8 +729,12 @@
         return renderMine();
       }
       if (e.target.closest("[data-claim]")) {
-        const { data, error } = await sb.rpc("rx_claim", { p_code: M.code, p_pin: M.pin });
-        if (error || data.status !== "ok") return toast(error ? errMsg(error) : MSG[data.status]);
+        const { data, error } = await sb.rpc("rx_claim", {
+          p_code: M.code,
+          p_pin: M.pin,
+        });
+        if (error || data.status !== "ok")
+          return toast(error ? errMsg(error) : MSG[data.status]);
         toast("已綁定到你的帳號，之後登入就看得到");
         await Promise.all([loadMine(), loadList()]);
         return renderMine();
@@ -690,11 +763,15 @@
           p_pin: M.pin || null,
           p_answers: a,
         });
-        if (error || data.status !== "ok") return toast(error ? errMsg(error) : MSG[data.status]);
+        if (error || data.status !== "ok")
+          return toast(error ? errMsg(error) : MSG[data.status]);
         toast("謝謝你！近況已送出");
         await loadMine();
         renderMine();
-        $("#mine .my__sec:nth-of-type(2)")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        $("#mine .my__sec:nth-of-type(2)")?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
       }
     });
   }
@@ -731,7 +808,15 @@
         const r = byId[id];
         const p = S.plans[id] || {};
         const t = A.travel(r);
-        return { id, name: r.name, provider: r.provider, place: r.place, first: p.first || "", acc: p.acc || "", travel: t ? t.label : "" };
+        return {
+          id,
+          name: r.name,
+          provider: r.provider,
+          place: r.place,
+          first: p.first || "",
+          acc: p.acc || "",
+          travel: t ? t.label : "",
+        };
       }),
       hp: A.hpHit().map((d) => d.label),
       follow_weeks: +S.follow,
@@ -741,6 +826,8 @@
   function renderCloud() {
     const el = $("#cloud");
     if (!el) return;
+    // 民眾自己模擬的處方籤只是草稿，不存雲端
+    if (root.dataset.role === "public") return void (el.innerHTML = "");
     const S = A.state;
     if (!sb) {
       el.innerHTML = `<div class="cloud"><h4>存到雲端</h4><p>雲端尚未連線。設定 <code>config.js</code> 後，可以把這張處方存到雲端、印出 QR code，讓當事人報到並回報近況。</p></div>`;
@@ -794,10 +881,15 @@
     const pin = saved ? S.cloud.pin : genPin();
     let err = null;
     if (saved) {
-      ({ error: err } = await sb.from("prescriptions").update(payload(S)).eq("code", S.rxId));
+      ({ error: err } = await sb
+        .from("prescriptions")
+        .update(payload(S))
+        .eq("code", S.rxId));
     } else {
       for (let i = 0; i < 3; i++) {
-        ({ error: err } = await sb.from("prescriptions").insert({ code: S.rxId, pin, ...payload(S) }));
+        ({ error: err } = await sb
+          .from("prescriptions")
+          .insert({ code: S.rxId, pin, ...payload(S) }));
         if (err && err.code === "23505") {
           A.patch({ rxId: A.newRxId() });
           continue;
@@ -806,10 +898,17 @@
       }
     }
     if (!err) {
-      await sb.from("surveys").delete().eq("code", S.rxId).eq("kind", "baseline");
-      ({ error: err } = await sb
+      await sb
         .from("surveys")
-        .insert({ code: S.rxId, kind: "baseline", answers: base, by_role: "pro" }));
+        .delete()
+        .eq("code", S.rxId)
+        .eq("kind", "baseline");
+      ({ error: err } = await sb.from("surveys").insert({
+        code: S.rxId,
+        kind: "baseline",
+        answers: base,
+        by_role: "pro",
+      }));
     }
     btn.disabled = false;
     if (err) return toast(errMsg(err));
@@ -827,7 +926,12 @@
         A.patch({ baseline: a });
         const sum = $(".cloud__base summary");
         if (sum) sum.firstChild.textContent = "✓ 基線量表已填";
-        if (A.state.cloud && A.state.cloud.code === A.state.rxId && A.state.cloud.sig !== sig() && !$("[data-save]", el))
+        if (
+          A.state.cloud &&
+          A.state.cloud.code === A.state.rxId &&
+          A.state.cloud.sig !== sig() &&
+          !$("[data-save]", el)
+        )
           renderCloud();
       }
     });
@@ -866,12 +970,19 @@
   function kpiHTML(list) {
     const n = list.length;
     const went = list.filter((r) => r.checkins.length).length;
-    const fol = list.filter((r) => r.surveys.some((s) => s.kind === "follow")).length;
+    const fol = list.filter((r) =>
+      r.surveys.some((s) => s.kind === "follow"),
+    ).length;
     const ds = list.map((r) => deltaLonely(r.surveys)).filter(Boolean);
-    const avg = ds.length ? ds.reduce((s, d) => s + (d.l - d.b), 0) / ds.length : null;
+    const avg = ds.length
+      ? ds.reduce((s, d) => s + (d.l - d.b), 0) / ds.length
+      : null;
     const today = todayTPE();
     const due = list.filter(
-      (r) => r.follow_on && r.follow_on <= today && !r.surveys.some((s) => s.kind === "follow"),
+      (r) =>
+        r.follow_on &&
+        r.follow_on <= today &&
+        !r.surveys.some((s) => s.kind === "follow"),
     ).length;
     const pct = (a) => (n ? Math.round((a / n) * 100) + "%" : "—");
     return `<ul class="kpi">
@@ -885,7 +996,10 @@
   function rowHTML(r) {
     const today = todayTPE();
     const dl = deltaLonely(r.surveys);
-    const due = r.follow_on && r.follow_on <= today && !r.surveys.some((s) => s.kind === "follow");
+    const due =
+      r.follow_on &&
+      r.follow_on <= today &&
+      !r.surveys.some((s) => s.kind === "follow");
     return `<tr class="${desk.open === r.code ? "is-open" : ""}" data-row="${esc(r.code)}" tabindex="0">
       <td><b>${esc(r.code)}</b></td>
       <td>${esc(r.resident?.name || "—")}<small>${esc(r.resident?.from || "")}</small></td>
@@ -938,7 +1052,10 @@
     }
     const q = desk.q.trim().toUpperCase();
     const shown = desk.list.filter(
-      (r) => !q || r.code.includes(q) || (r.resident?.name || "").toUpperCase().includes(q),
+      (r) =>
+        !q ||
+        r.code.includes(q) ||
+        (r.resident?.name || "").toUpperCase().includes(q),
     );
     const open = desk.list.find((r) => r.code === desk.open);
     el.innerHTML = `
@@ -970,7 +1087,11 @@
     });
     const openRow = (code) => {
       desk.open = desk.open === code ? null : code;
-      renderDesk().then(() => desk.open && $(".dd")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+      renderDesk().then(
+        () =>
+          desk.open &&
+          $(".dd")?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+      );
     };
     el.addEventListener("click", async (e) => {
       const row = e.target.closest("[data-row]");
@@ -984,8 +1105,13 @@
       if (ph) {
         const a = readSurvey($("#svPhone"));
         if (!a) return toast("還有題目沒填喔");
-        const { data, error } = await sb.rpc("rx_survey", { p_code: ph.dataset.phone, p_pin: null, p_answers: a });
-        if (error || data.status !== "ok") return toast(error ? errMsg(error) : MSG[data.status]);
+        const { data, error } = await sb.rpc("rx_survey", {
+          p_code: ph.dataset.phone,
+          p_pin: null,
+          p_answers: a,
+        });
+        if (error || data.status !== "ok")
+          return toast(error ? errMsg(error) : MSG[data.status]);
         toast("已記錄這次電話追蹤");
         desk.list = null;
         renderDesk();
@@ -1002,7 +1128,8 @@
 
   /* ---------------- 浮動清單：民眾「我有興趣」／專業人員「候選」 ---------------- */
   const CATS = window.SP.CATS;
-  const likesLink = (ids) => location.origin + location.pathname + "#likes=" + ids.join(",");
+  const likesLink = (ids) =>
+    location.origin + location.pathname + "#likes=" + ids.join(",");
   function mountFab() {
     const b = document.createElement("div");
     b.innerHTML = `<button class="fab" id="fab" type="button" aria-haspopup="dialog" aria-controls="drawer"><span class="fab__i" aria-hidden="true"></span><span class="fab__t"></span><b class="fab__n"></b></button>
@@ -1027,7 +1154,8 @@
         A.removePick(up.dataset.unpick);
         return renderDrawer();
       }
-      if (e.target.closest("[data-copylikes]")) return A.copy(likesLink(A.likes), "已複製連結，可以傳給 link worker");
+      if (e.target.closest("[data-copylikes]"))
+        return A.copy(likesLink(A.likes), "已複製連結，可以傳給 link worker");
       if (e.target.closest("[data-gostudio]")) {
         closeDrawer();
         const S = A.state;
@@ -1043,10 +1171,16 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !$("#drawer").hidden) closeDrawer();
     });
-    ["sp:save", "sp:likes", "sp:picks"].forEach((ev) => document.addEventListener(ev, renderFab));
+    ["sp:save", "sp:likes", "sp:picks"].forEach((ev) =>
+      document.addEventListener(ev, renderFab),
+    );
   }
   const fabMode = () =>
-    root.dataset.role === "public" ? (atDesk() || resource ? null : "likes") : "picks";
+    root.dataset.role === "public"
+      ? atDesk() || resource
+        ? null
+        : "likes"
+      : "picks";
   function renderFab() {
     const f = $("#fab");
     if (!f) return;
@@ -1056,8 +1190,12 @@
     const S = A.state;
     $(".fab__i", f).textContent = m === "likes" ? "♡" : "℞";
     $(".fab__t", f).textContent = m === "likes" ? "我有興趣" : "候選處方";
-    $(".fab__n", f).textContent = m === "likes" ? A.likes.length : `${S.picks.length}/${A.MAX_PICKS}`;
-    f.classList.toggle("is-empty", m === "likes" ? !A.likes.length : !S.picks.length);
+    $(".fab__n", f).textContent =
+      m === "likes" ? A.likes.length : `${S.picks.length}/${A.MAX_PICKS}`;
+    f.classList.toggle(
+      "is-empty",
+      m === "likes" ? !A.likes.length : !S.picks.length,
+    );
     if (!$("#drawer").hidden) renderDrawer();
   }
   function openDrawer() {
@@ -1103,7 +1241,8 @@
       return;
     }
     const S = A.state;
-    $("#drawerTitle").textContent = `候選處方（${S.picks.length}/${A.MAX_PICKS}）`;
+    $("#drawerTitle").textContent =
+      `候選處方（${S.picks.length}/${A.MAX_PICKS}）`;
     const liked = S.likes.filter((id) => !S.picks.includes(id));
     body.innerHTML = `
       ${S.caseId ? `<p class="dl__lead">目前的居民：<b>${esc(S.name || "（未命名）")}</b>${S.district ? "・住" + esc(S.district) : ""}</p>` : `<p class="dl__lead">還沒選居民。候選會先保留，選好居民後一起帶入。</p>`}
@@ -1121,14 +1260,18 @@
     const remote = (user.user_metadata && user.user_metadata.likes) || [];
     const merged = [...new Set([...remote, ...A.likes])];
     A.setLikes(merged, true);
-    if (merged.length !== remote.length) await sb.auth.updateUser({ data: { likes: merged } });
+    if (merged.length !== remote.length)
+      await sb.auth.updateUser({ data: { likes: merged } });
   }
   document.addEventListener("sp:likes", () => {
-    if (sb && user && !staff && !resource) sb.auth.updateUser({ data: { likes: A.likes } });
+    if (sb && user && !staff && !resource)
+      sb.auth.updateUser({ data: { likes: A.likes } });
   });
 
   /* ---------------- 照顧者模式 ---------------- */
-  const CARER_IDS = window.SP.RESOURCES.filter((r) => r.cat === "carer").map((r) => r.id);
+  const CARER_IDS = window.SP.RESOURCES.filter((r) => r.cat === "carer").map(
+    (r) => r.id,
+  );
   function renderCarerBand() {
     const el = $("#carerBand");
     if (!el) return;
@@ -1195,7 +1338,8 @@
     bindCloud();
     bindDesk();
     const r = root.dataset.role;
-    if (r) $$("[data-role-label]").forEach((el) => (el.textContent = roleLabel(r)));
+    if (r)
+      $$("[data-role-label]").forEach((el) => (el.textContent = roleLabel(r)));
     else openGate();
     if (sb) {
       sb.auth.onAuthStateChange((ev, session) => {

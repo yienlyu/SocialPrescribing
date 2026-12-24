@@ -51,7 +51,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <a class="skip" href="#studio" data-for="pro">跳到處方工作台</a>
@@ -106,6 +106,7 @@
         <a href="#studio" data-for="pro">處方工作台</a>
         <a href="#desk" data-for="pro">個案追蹤</a>
         <a href="#library">社區處方</a>
+        <a href="#studio" data-for="public">自己試試</a>
         <a href="#mine" data-for="public">我的處方</a>
         <a href="#where" data-for="pro">我們的位置</a>
         <a href="#hp2030" data-for="pro">Healthy People 2030</a>
@@ -184,7 +185,7 @@
             <a class="btn btn--red" href="#mine" data-magnetic
               >查看我的處方籤 <span aria-hidden="true">→</span></a
             >
-            <a class="btn btn--ghost" href="#library">看看社區資源</a>
+            <a class="btn btn--ghost" href="#library">先看看社區處方，再自己試試</a>
           </div>
         </div>
 
@@ -231,15 +232,21 @@
       </section>
 
       <!-- ========== 01 處方工作台 ========== -->
-      <section class="section studio" id="studio" data-for="pro" aria-labelledby="studioTitle">
+      <section class="section studio" id="studio" aria-labelledby="studioTitle">
         <div class="wrap">
           <header class="sec-head sec-head--light">
-            <span class="sec-no">01</span>
-            <h2 class="sec-title reveal" id="studioTitle">處方工作台</h2>
-            <p class="sec-kicker reveal">
+            <span class="sec-no"><span data-for="pro">01</span><span data-for="public">03</span></span>
+            <h2 class="sec-title reveal" id="studioTitle">處方工作台<span data-for="public">・自己試試看</span></h2>
+            <p class="sec-kicker reveal" data-for="pro">
               A link worker's desk — five steps, one conversation.
             </p>
+            <p class="sec-kicker reveal" data-for="public">
+              Try it yourself — talk, match, and draft your own prescription before you meet a link worker.
+            </p>
           </header>
+          <p class="studio__intro" data-for="public">
+            先模擬一次 link worker 會和你聊的內容：說說需求與喜好、看看社區裡哪些活動適合，最後得到一張<b>處方籤草稿</b>。草稿只存在這台裝置，見面時可以傳給 link worker 接著談。
+          </p>
 
           <ol
             class="stepper"
@@ -253,10 +260,10 @@
               </button>
             </li>
             <li>
-              <button role="tab" data-go="1"><b>2</b><span>對話</span></button>
+              <button role="tab" data-go="1"><b><span data-for="pro">2</span><span data-for="public">1</span></b><span>對話</span></button>
             </li>
             <li>
-              <button role="tab" data-go="2"><b>3</b><span>媒合</span></button>
+              <button role="tab" data-go="2"><b><span data-for="pro">3</span><span data-for="public">2</span></b><span>媒合</span></button>
             </li>
             <li>
               <button role="tab" data-go="3">
@@ -265,7 +272,7 @@
             </li>
             <li>
               <button role="tab" data-go="4">
-                <b>5</b><span>處方籤</span>
+                <b><span data-for="pro">5</span><span data-for="public">3</span></b><span>處方籤</span>
               </button>
             </li>
           </ol>
@@ -286,8 +293,11 @@
             <div class="panel" data-panel="1" role="tabpanel" hidden>
               <div class="panel__head">
                 <h3>坐下來，聊聊<em>什麼對你重要</em></h3>
-                <p>
+                <p data-for="pro">
                   以下選項由轉介單預先帶入。邊聊邊調整：<b>點選即可增減</b>，右側會即時顯示可能適合的處方數量。
+                </p>
+                <p data-for="public">
+                  想像 link worker 坐在你對面問這些問題。<b>點選符合的選項</b>，沒有標準答案；右側會即時顯示可能適合的處方數量。
                 </p>
               </div>
               <div class="talk">
@@ -371,7 +381,7 @@
                   </fieldset>
                   <fieldset class="q">
                     <legend>
-                      <span class="q__n">f</span>用他的話寫下來<small
+                      <span class="q__n">f</span><span data-for="pro">用他的話寫下來</span><span data-for="public">用自己的話寫下來</span><small
                         >會印在處方籤上</small
                       >
                     </legend>
@@ -404,7 +414,8 @@
                 </aside>
               </div>
               <div class="panel__foot">
-                <button class="btn btn--ghost-light" data-prev>← 上一步</button>
+                <button class="btn btn--ghost-light" data-prev data-for="pro">← 上一步</button>
+                <a class="btn btn--ghost-light" href="#library" data-for="public">← 回到社區處方</a>
                 <button class="btn btn--red" data-next data-magnetic>
                   看看社區裡有什麼 →
                 </button>
@@ -417,7 +428,7 @@
                 <h3>社區裡的處方</h3>
                 <p>
                   越靠近中心、顏色越深，代表越符合剛才的對話。<b>點一下</b>看推薦理由，按
-                  <b>＋ 放進候選</b>，最多三個。
+                  <b>＋ 放進候選</b>，最多三個。<span data-for="public">標了「♡ 有興趣」的活動會稍微往前排。</span>
                 </p>
               </div>
               <div class="match">
@@ -463,7 +474,7 @@
                   data-magnetic
                   id="toDecide"
                 >
-                  一起決定 →
+                  <span data-for="pro">一起決定 →</span><span data-for="public">產生我的處方籤 →</span>
                 </button>
               </div>
             </div>
@@ -499,10 +510,13 @@
             <!-- STEP 5 -->
             <div class="panel" data-panel="4" role="tabpanel" hidden>
               <div class="panel__head">
-                <h3>處方籤與轉介單</h3>
-                <p>
+                <h3><span data-for="pro">處方籤與轉介單</span><span data-for="public">我的處方籤草稿</span></h3>
+                <p data-for="pro">
                   一張給當事人帶回家，一份轉給資源端（C）。下一步，就是 refer
                   出去。
+                </p>
+                <p data-for="public">
+                  這是你自己擬的草稿。帶去和醫師、社工或 link worker 談，一起決定第一步。
                 </p>
               </div>
               <div class="out">
@@ -512,22 +526,23 @@
                   <div class="handoff" id="handoff"></div>
                   <div class="out__actions">
                     <button class="btn btn--red" id="printBtn" data-magnetic>
-                      列印處方籤
+                      <span data-for="pro">列印處方籤</span><span data-for="public">列印草稿</span>
                     </button>
                     <button class="btn btn--ghost-light" id="copyBtn">
-                      複製轉介文字
+                      <span data-for="pro">複製轉介文字</span><span data-for="public">複製給 link worker 的連結</span>
                     </button>
                     <button class="btn btn--text-light" id="resetBtn">
-                      重新開始另一位
+                      <span data-for="pro">重新開始另一位</span><span data-for="public">清空重來</span>
                     </button>
                   </div>
                 </div>
               </div>
               <div class="panel__foot">
                 <button class="btn btn--ghost-light" data-prev>
-                  ← 修改計畫
+                  <span data-for="pro">← 修改計畫</span><span data-for="public">← 回到媒合</span>
                 </button>
-                <a class="btn btn--ghost-light" href="#loop">轉介之後呢？ ↓</a>
+                <a class="btn btn--ghost-light" href="#loop" data-for="pro">轉介之後呢？ ↓</a>
+                <a class="btn btn--ghost-light" href="#mine" data-for="public">已有正式處方籤？ ↑</a>
               </div>
             </div>
           </div>
@@ -599,6 +614,14 @@
               id="libRefs"
             ></span>
           </p>
+          <aside class="lib__next" data-for="public">
+            <div>
+              <p class="lib__next-k">下一步</p>
+              <h3>看完了？自己試著擬一張處方籤</h3>
+              <p>到處方工作台，模擬和 link worker 的對話：說說需求、看看媒合結果，產生一張處方籤草稿。你標了「♡ 我有興趣」的活動會一起帶進去。</p>
+            </div>
+            <a class="btn btn--red" href="#studio" data-magnetic>進入處方工作台 <span aria-hidden="true">→</span></a>
+          </aside>
         </div>
       </section>
 
@@ -973,11 +996,11 @@
     <div class="cursor" id="cursor" aria-hidden="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="config.js?v=8"></script>
+    <script src="config.js?v=9"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-    <script src="data.js?v=8"></script>
-    <script src="app.js?v=8"></script>
-    <script src="portal.js?v=8"></script>
+    <script src="data.js?v=9"></script>
+    <script src="app.js?v=9"></script>
+    <script src="portal.js?v=9"></script>
   </body>
 </html>

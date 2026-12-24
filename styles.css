@@ -5447,3 +5447,64 @@ body {
   margin-top: 2px;
   accent-color: var(--red);
 }
+
+/* ---------- 民眾：自己試試看的工作台 ---------- */
+:root[data-role="public"] .stepper {
+  grid-template-columns: repeat(3, 1fr);
+}
+:root[data-role="public"] .stepper > li:nth-child(1),
+:root[data-role="public"] .stepper > li:nth-child(4) {
+  display: none;
+}
+:root[data-role="public"] .stepper::after {
+  width: calc(var(--step, 0) * 33.333% + 16.667%);
+}
+.studio__intro {
+  max-width: 62ch;
+  margin: -12px 0 32px;
+  color: var(--on-night-2);
+  font-size: 15px;
+  line-height: 1.75;
+}
+.studio__intro b {
+  color: var(--on-night);
+}
+.ho__list {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--on-night-2);
+}
+.ho__list li + li {
+  margin-top: 6px;
+}
+.lib__next {
+  margin-top: 40px;
+  padding: 28px 32px;
+  border-radius: 20px;
+  background: var(--night);
+  color: var(--on-night);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.lib__next h3 {
+  margin: 4px 0 8px;
+  font-size: 22px;
+}
+.lib__next p {
+  margin: 0;
+  max-width: 56ch;
+  color: var(--on-night-2);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.lib__next .lib__next-k {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--red-text);
+  font-weight: 700;
+}

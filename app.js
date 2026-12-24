@@ -36,6 +36,16 @@
   const byId = Object.fromEntries(RESOURCES.map((r) => [r.id, r]));
   const MAX_PICKS = 3;
   const STORE = "spB.v3";
+  // 民眾自己模擬的工作台，草稿與專業人員的分開存
+  const isPub = () => document.documentElement.dataset.role === "public";
+  const storeKey = () => (isPub() ? STORE + ".self" : STORE);
+  const isCarer = () => {
+    try {
+      return localStorage.getItem("spB.who") === "carer";
+    } catch (e) {
+      return false;
+    }
+  };
 
   const ACC = {
     accompany: "Link worker 陪同第一次",
@@ -84,16 +94,32 @@
 
   const save = () => {
     try {
-      localStorage.setItem(STORE, JSON.stringify(S));
+      localStorage.setItem(storeKey(), JSON.stringify(S));
     } catch (e) {}
     document.dispatchEvent(new CustomEvent("sp:save"));
   };
   const load = () => {
     try {
-      const raw = localStorage.getItem(STORE);
+      S = blank();
+      const raw = localStorage.getItem(storeKey());
       if (raw) S = Object.assign(blank(), JSON.parse(raw));
     } catch (e) {}
+    if (isPub()) ensureSelf();
   };
+  // 民眾：工作台一開始就是「自己」這一份，不必選轉介
+  function ensureSelf() {
+    const from = isCarer() ? "照顧者代填" : "民眾自填";
+    if (S.caseId !== "self") {
+      let dist = "";
+      try {
+        dist = localStorage.getItem("spB.dist") || "";
+      } catch (e) {}
+      S = Object.assign(blank(), { caseId: "self", district: dist, step: 1 });
+    }
+    S.from = from;
+    S.likes = likes.slice();
+    if (S.step === 0 || S.step === 3) S.step = 1;
+  }
 
   /* ---------------- 轉介連結（第一組 → 我們） ---------------- */
   const enc = (o) => {
@@ -157,7 +183,12 @@
       S.step = 1;
       history.replaceState(null, "", location.pathname + "#studio");
       setTimeout(
-        () => toast(`已收到第一組的轉介：<b>${esc(S.name || "新個案")}</b>`),
+        () =>
+          toast(
+            /民眾|照顧者/.test(S.from)
+              ? `已收到民眾自己填的需求：<b>${esc(S.name || "新個案")}</b>`
+              : `已收到第一組的轉介：<b>${esc(S.name || "新個案")}</b>`,
+          ),
         900,
       );
       return true;
@@ -215,7 +246,7 @@
     raw += iHit.length * 2;
     if (S.likes.includes(r.id)) {
       raw += 1.5;
-      pos.push("當事人自己表示有興趣");
+      pos.push(isPub() ? "你在社區處方標記過「有興趣」" : "當事人自己表示有興趣");
     }
     if (nHit.length)
       pos.push("回應需求：" + nHit.map((n) => NEEDS[n]).join("、"));
@@ -404,9 +435,17 @@
       b.classList.toggle("is-done", i < S.step);
       b.disabled = i > reach;
     });
-    $("#stepper").style.setProperty("--step", S.step);
+    $("#stepper").style.setProperty(
+      "--step",
+      isPub() ? [0, 0, 1, 1, 2][S.step] : S.step,
+    );
   }
   function goTo(n, scroll = true) {
+    if (isPub()) {
+      // 民眾只走：對話 → 媒合 → 處方籤
+      if (n <= 0) n = 1;
+      if (n === 3) n = S.step < 3 ? 4 : 2;
+    }
     if (n > 0 && !S.caseId) {
       toast("先選一位轉介來的居民");
       n = 0;
@@ -415,7 +454,7 @@
       toast("先放 <b>至少一項</b> 處方到候選");
       n = 2;
     }
-    if (n === 4) {
+    if (n === 4 && !isPub()) {
       const missing = S.picks.filter(
         (id) => !(S.plans[id] && S.plans[id].agree),
       );
@@ -551,6 +590,7 @@
     renderPulse();
   }
   function renderWho() {
+    if (isPub()) return renderWhoSelf();
     $("#whoCard").innerHTML = `
       <p class="who__k">轉介單 ${S.caseId === "custom" || S.caseId === "ref" ? "・可編輯" : ""}</p>
       ${S.note ? `<p class="who__meta" style="margin:6px 0 4px">「${esc(S.note)}」</p>` : ""}
@@ -585,6 +625,39 @@
     });
     $("#refBtn").addEventListener("click", () =>
       copy(refLink(), "已複製轉介連結，第一組可以直接把它丟過來"),
+    );
+  }
+  function renderWhoSelf() {
+    const c = isCarer();
+    $("#whoCard").innerHTML = `
+      <p class="who__k">${c ? "關於我照顧的人" : "關於我"}・只存在這台裝置</p>
+      <label class="field"><span>稱呼（化名即可）</span><input id="wName" value="${esc(S.name)}" placeholder="${c ? "例如：媽媽" : "例如：小王"}" maxlength="20"></label>
+      <label class="field"><span>年齡</span><input id="wAge" type="number" min="0" max="120" inputmode="numeric" value="${S.age ?? ""}" placeholder="例如：48"></label>
+      <label class="field"><span>住在哪一區</span><select id="wDist">${distOptions(S.district)}</select></label>
+      <label class="field"><span>家人／同住狀況</span><input id="wChild" value="${esc(S.child)}" placeholder="例如：和太太同住" maxlength="24"></label>
+      <p class="who__meta">這是自己先試試看的草稿，不是正式處方。可以把連結傳給 link worker，見面時從這裡接著談。</p>
+      <button class="btn btn--sm btn--ghost-light who__link" type="button" id="refBtn">傳給 link worker（複製連結）</button>`;
+    $("#wName").addEventListener("input", (e) => {
+      S.name = e.target.value;
+      save();
+    });
+    $("#wAge").addEventListener("input", (e) => {
+      const v = parseInt(e.target.value, 10);
+      S.age = Number.isFinite(v) ? v : null;
+      save();
+    });
+    $("#wDist").addEventListener("change", (e) => {
+      S.district = e.target.value;
+      save();
+      renderPulse();
+      syncTravel();
+    });
+    $("#wChild").addEventListener("input", (e) => {
+      S.child = e.target.value;
+      save();
+    });
+    $("#refBtn").addEventListener("click", () =>
+      copy(refLink(), "已複製連結，傳給 link worker 就能從這份草稿接著談"),
     );
   }
   function renderPulse() {
@@ -732,7 +805,7 @@
   function renderMatch() {
     const all = scoreAll();
     const m = Object.fromEntries(all.map((x) => [x.r.id, x]));
-    $("#coreName").textContent = (S.name || "居民").slice(0, 3);
+    $("#coreName").textContent = (S.name || (isPub() ? "我" : "居民")).slice(0, 3);
     const top5 = all
       .filter((x) => x.pct > 0)
       .slice(0, 5)
@@ -799,7 +872,7 @@
         <div class="ri__row">
           <span class="ri__no">${r.no}</span>
           <button class="ri__toggle" type="button" aria-expanded="${S.focus === r.id}">
-            <span class="ri__name">${esc(r.name)}${S.likes.includes(r.id) ? `<span class="ri__like" title="當事人自己表示有興趣">♡ 有興趣</span>` : ""}</span>
+            <span class="ri__name">${esc(r.name)}${S.likes.includes(r.id) ? `<span class="ri__like" title="${isPub() ? "你在社區處方標記過" : "當事人自己表示有興趣"}">♡ 有興趣</span>` : ""}</span>
             <span class="ri__cat">${(() => {
               const t = travel(r);
               return t ? `<span class="ri__go">${esc(t.short)}</span>` : "";
@@ -847,8 +920,9 @@
       if (!S.plans[id])
         S.plans[id] = {
           first: byId[id].first,
-          acc:
-            S.barriers.includes("anxiety") || S.barriers.includes("language")
+          acc: isPub()
+            ? "self"
+            : S.barriers.includes("anxiety") || S.barriers.includes("language")
               ? "accompany"
               : "call",
           agree: false,
@@ -1144,6 +1218,7 @@
     "-" +
     String(Math.floor(Math.random() * 9000) + 1000);
   function renderRx() {
+    if (isPub()) return renderRxSelf();
     if (!S.rxId) {
       S.rxId = newRxId();
       save();
@@ -1195,6 +1270,47 @@
         .join("");
     document.dispatchEvent(new CustomEvent("sp:rx"));
   }
+  // 民眾自己模擬出來的處方籤草稿：沒有編號、不存雲端，帶去和 link worker 討論
+  function renderRxSelf() {
+    const d = today();
+    const f = addDays(d, S.follow * 7);
+    const c = isCarer();
+    const hp = hpHit();
+    $("#rx").innerHTML = `
+      <header class="rx__head">
+        <h4 class="rx__title">社會處方籤・草稿<small>Draft — to talk over with a link worker</small></h4>
+        <div class="rx__id">臺北社會處方社區<b>自己試試看</b>${fmt(d)}</div>
+      </header>
+      <div class="rx__who">
+        <div><span>${c ? "我照顧的人" : "我"}</span>${esc(S.name || "—")}${S.age ? `<br><small>${S.age} 歲</small>` : ""}</div>
+        <div><span>家人／同住</span>${esc(S.child || "—")}${S.district ? `<br><small>住${esc(S.district)}</small>` : ""}</div>
+        <div><span>填寫</span>${esc(S.from)}</div>
+      </div>
+      <div class="rx__matters"><span>對我重要的事 What matters to me</span><p>「${esc(S.matters || "（可以回到對話步驟，用自己的話寫下來）")}」</p></div>
+      <p class="rx__rx" aria-hidden="true">℞</p>
+      <ol class="rx__items">${S.picks
+        .map((id, i) => {
+          const r = byId[id];
+          const t = travel(r);
+          return `<li><b>${i + 1}</b><div><h5>${esc(r.name)}</h5><p class="rx__step">可以先：${esc(r.first)}</p><p>${esc(r.provider)}</p>${t ? `<p class="rx__go">${esc(t.label)}</p>` : ""}</div></li>`;
+        })
+        .join("")}</ol>
+      ${hp.length ? `<div class="rx__hp"><span>回應的健康社會決定因素・Healthy People 2030</span><ul>${hp.map((x) => `<li>${esc(x.label)}</li>`).join("")}</ul></div>` : ""}
+      <div class="rx__follow"><span>建議 <b>${fmt(f)}</b>（${FOLLOW[S.follow]}）回頭看看自己的狀況</span><span>這只是草稿，和 link worker 談過才會成為正式處方。</span></div>
+      <div class="rx__foot">
+        <div class="rx__sig"><em>${esc(S.name || "")}</em><span>${c ? "照顧者" : "我"}</span></div>
+        <div class="rx__sig"><em>　</em><span>Link worker（見面時一起確認）</span></div>
+      </div>
+      <div class="rx__stamp" aria-hidden="true"><div>草稿<small>DRAFT</small></div></div>`;
+    $("#handoff").innerHTML = `<h4>下一步：帶去和 link worker 談</h4>
+      <p>社會處方要和醫師、社工或 link worker <b>一起</b>決定：第一步怎麼開始、需要誰陪、去不了怎麼辦。把這份草稿帶去，會談得更快。</p>
+      <ul class="ho__list">
+        <li>按「複製給 link worker 的連結」，用 LINE 或簡訊傳給他，他打開就看得到你填的內容與挑的活動。</li>
+        <li>或直接印出來、截圖帶去。</li>
+        <li>已經拿到正式處方籤了？到「我的處方」用 QR code 或編號查看、報到。</li>
+      </ul>`;
+    document.dispatchEvent(new CustomEvent("sp:rx"));
+  }
   async function copy(text, msg) {
     try {
       await navigator.clipboard.writeText(text);
@@ -1218,9 +1334,20 @@
   function bindRx() {
     $("#printBtn").addEventListener("click", () => window.print());
     $("#copyBtn").addEventListener("click", () =>
-      copy(rxText(), "已複製轉介文字，可以貼給資源端了"),
+      isPub()
+        ? copy(refLink(), "已複製連結，傳給 link worker 就能從這份草稿接著談")
+        : copy(rxText(), "已複製轉介文字，可以貼給資源端了"),
     );
     $("#resetBtn").addEventListener("click", () => {
+      if (isPub()) {
+        S = blank();
+        ensureSelf();
+        save();
+        syncLib();
+        syncTravel();
+        goTo(1);
+        return toast("已清空，可以重新試一次");
+      }
       S = blank();
       save();
       renderCases();
@@ -1337,6 +1464,11 @@
       localStorage.setItem("spB.likes", JSON.stringify(likes));
     } catch (e) {}
     syncLib();
+    if (isPub()) {
+      S.likes = likes.slice();
+      save();
+      if (S.step === 2) renderMatch();
+    }
     if (!quiet) document.dispatchEvent(new CustomEvent("sp:likes"));
   }
   // link worker 打開民眾給的「我有興趣」連結：#likes=id,id
@@ -1662,7 +1794,38 @@
     fromRef: false,
   };
 
+  // 民眾：先瀏覽社區處方，再進工作台；專業人員：工作台在前
+  function placeSections() {
+    const lib = $("#library");
+    if (isPub()) $("#studio").before(lib);
+    else $("#desk").after(lib);
+  }
+  let mode = null;
+  function syncRole() {
+    placeSections();
+    const m = isPub() ? "public" : "pro";
+    if (m === mode) {
+      // 民眾在「本人／照顧者」之間切換：更新填寫者
+      if (m === "public") {
+        ensureSelf();
+        save();
+        goTo(Math.min(S.step, reachable()), false);
+      }
+      return;
+    }
+    mode = m;
+    load();
+    S.picks = S.picks.filter((id) => byId[id]);
+    renderCases();
+    syncLib();
+    syncTravel();
+    goTo(Math.min(S.step, reachable()), false);
+  }
+  document.addEventListener("sp:role", syncRole);
+
   function init() {
+    mode = isPub() ? "public" : "pro";
+    placeSections();
     const fromRef = importRef();
     window.SPApp.fromRef = fromRef;
     if (!fromRef) load();
