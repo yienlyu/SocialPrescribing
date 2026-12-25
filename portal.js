@@ -288,6 +288,14 @@
       } else if (v === "browse") {
         setRole("pro");
         closeGate("where");
+      } else if (v === "login") {
+        // 還沒選過身份：先用民眾版，登入後依帳號切換
+        if (!root.dataset.role) {
+          LS.set("spB.who", "self");
+          setRole("public");
+        }
+        closeGate();
+        openAcct();
       } else if (v === "back") {
         $$("#gate [data-gate-step]").forEach(
           (s) => (s.hidden = s.dataset.gateStep !== "1"),
@@ -352,6 +360,108 @@
       ${joinFieldsHTML(ctx)}
       <div class="auth__go"><button class="btn btn--red btn--sm" type="submit">開通</button></div>
     </form>`;
+
+  /* ---------------- 右上角：登入／帳號 ---------------- */
+  const CTX = { public: "民眾", pro: "專業人員", resource: "活動現場" };
+  let acctCtx = "public";
+  const acctName = () =>
+    staff ? "專業人員" : resource ? "資源端工作人員" : "民眾";
+  function renderAcctBtn() {
+    const b = $("#acctBtn");
+    b.hidden = !sb || !authReady;
+    $("#acctLabel").textContent = user ? "帳號" : "登入";
+    b.classList.toggle("is-in", !!user);
+    b.setAttribute(
+      "aria-label",
+      user ? `帳號：${user.email}，查看或登出` : "登入或註冊",
+    );
+  }
+  function renderAcct(email = "") {
+    const close = `<button class="acctbox__x" type="button" data-acct-close aria-label="關閉">✕</button>`;
+    $("#acctBody").innerHTML = !sb
+      ? `${close}<h2 id="acctTitle">登入</h2>${offlineHTML(false)}`
+      : user
+        ? `${close}<h2 id="acctTitle">我的帳號</h2>
+      <p class="acctbox__me"><b>${esc(user.email)}</b><span>${acctName()}${resource?.name ? "・" + esc(resource.name) : ""}</span></p>
+      <div class="acctbox__go">
+        <button class="btn btn--ink btn--sm" type="button" data-acct-home>${staff ? "前往個案追蹤" : resource ? "前往現場報到" : "前往我的處方"}</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-logout>登出</button>
+      </div>`
+        : `${close}<h2 id="acctTitle">登入或註冊</h2>
+      <div class="acctbox__who" role="group" aria-label="你的身份">${Object.entries(
+        CTX,
+      )
+        .map(
+          ([k, t]) =>
+            `<button type="button" data-acct-ctx="${k}" aria-pressed="${k === acctCtx}">${t}</button>`,
+        )
+        .join("")}</div>
+      ${authHTML(acctCtx)}`;
+    const f = $("#acctBody form.auth");
+    if (f) f.email.value = email;
+  }
+  function openAcct() {
+    acctCtx =
+      root.dataset.role === "pro" ? "pro" : atDesk() ? "resource" : "public";
+    renderAcct();
+    $("#acctBox").hidden = false;
+    root.dataset.acct = "open";
+    setTimeout(
+      () => $("#acctBody form input, #acctBody [data-acct-home]")?.focus(),
+      30,
+    );
+  }
+  function closeAcct() {
+    if ($("#acctBox").hidden) return;
+    $("#acctBox").hidden = true;
+    delete root.dataset.acct;
+    $("#acctBtn").focus({ preventScroll: true });
+  }
+  // 依帳號切到對應的版面，並捲到登入後要用的區塊
+  function goHome(ctx) {
+    const pro = staff || (!resource && ctx === "pro");
+    if (resource || (!staff && ctx === "resource"))
+      LS.set("spB.who", "resource");
+    else if (!pro && atDesk()) LS.set("spB.who", "self");
+    closeAcct();
+    setRole(pro ? "pro" : "public");
+    setTimeout(
+      () =>
+        $(pro ? "#desk" : "#mine")?.scrollIntoView({ behavior: "smooth" }),
+      60,
+    );
+  }
+  function bindAcct() {
+    $("#acctBtn").addEventListener("click", openAcct);
+    const box = $("#acctBox");
+    box.addEventListener("click", (e) => {
+      if (e.target === box || e.target.closest("[data-acct-close]"))
+        return closeAcct();
+      if (e.target.closest("[data-acct-home]"))
+        return goHome(staff ? "pro" : resource ? "resource" : "public");
+      const c = e.target.closest("[data-acct-ctx]");
+      if (!c) return;
+      acctCtx = c.dataset.acctCtx;
+      renderAcct($("form.auth", box)?.email.value || "");
+      $(`[data-acct-ctx="${acctCtx}"]`, box).focus();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (box.hidden) return;
+      if (e.key === "Escape") return closeAcct();
+      if (e.key !== "Tab") return;
+      const els = $$("button, input", box).filter(
+        (x) => x.offsetParent && !x.disabled,
+      );
+      const last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === els[0]) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        els[0].focus();
+      }
+    });
+  }
   function readJoin(f, ctx) {
     const j = {
       role: ctx === "resource" ? "resource" : "staff",
@@ -454,7 +564,9 @@
   });
   document.addEventListener("click", async (e) => {
     if (!e.target.closest("[data-logout]") || !sb) return;
-    await sb.auth.signOut();
+    const { error } = await sb.auth.signOut();
+    if (error) return toast(errMsg(error));
+    closeAcct();
     toast("已登出");
   });
   document.addEventListener("submit", async (e) => {
@@ -503,8 +615,10 @@
       }
     }
     authReady = true;
+    renderAcctBtn();
     await syncLikesFromAccount();
-    renderAll();
+    if (user && !$("#acctBox").hidden) goHome(acctCtx);
+    else renderAll();
   }
 
   /* ---------------- 民眾：我的處方 ---------------- */
@@ -1334,6 +1448,8 @@
     }
     mountFab();
     bindGate();
+    bindAcct();
+    renderAcctBtn();
     bindMine();
     bindCloud();
     bindDesk();

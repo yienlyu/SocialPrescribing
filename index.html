@@ -51,7 +51,7 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=9" />
+    <link rel="stylesheet" href="styles.css?v=10" />
   </head>
   <body>
     <a class="skip" href="#studio" data-for="pro">跳到處方工作台</a>
@@ -80,6 +80,7 @@
             </button>
           </div>
           <div class="gate__more">
+            <button class="gate__skip" type="button" data-pick="login"><b>已經有帳號？直接登入 →</b></button>
             <button class="gate__skip" type="button" data-pick="resource">我是活動現場的工作人員（幫民眾報到）→</button>
             <button class="gate__skip" type="button" data-pick="browse">先了解社會處方是什麼 →</button>
           </div>
@@ -94,6 +95,11 @@
         </div>
         <p class="gate__note">隨時可以從右上角切換身份。本站為教學示範，請勿輸入真實個資。</p>
       </div>
+    </div>
+
+    <!-- ========== 帳號：登入／登出 ========== -->
+    <div class="acctbox" id="acctBox" role="dialog" aria-modal="true" aria-labelledby="acctTitle" hidden>
+      <div class="acctbox__in" id="acctBody"></div>
     </div>
 
     <!-- ========== menu bar ========== -->
@@ -132,6 +138,10 @@
       </button>
       <button class="role-btn" id="roleBtn" type="button" aria-label="切換身份">
         <span data-role-label>身份</span><small>切換</small>
+      </button>
+      <button class="role-btn acct-btn" id="acctBtn" type="button" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4.5 4-7 8-7s7.2 2.5 8 7" /></svg>
+        <span id="acctLabel">登入</span>
       </button>
       <a class="btn btn--sm btn--ink nav__cta" href="#studio" data-magnetic data-for="pro"
         >開始擬定</a
@@ -996,11 +1006,11 @@
     <div class="cursor" id="cursor" aria-hidden="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="config.js?v=9"></script>
+    <script src="config.js?v=10"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-    <script src="data.js?v=9"></script>
-    <script src="app.js?v=9"></script>
-    <script src="portal.js?v=9"></script>
+    <script src="data.js?v=10"></script>
+    <script src="app.js?v=10"></script>
+    <script src="portal.js?v=10"></script>
   </body>
 </html>
